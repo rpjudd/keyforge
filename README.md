@@ -47,14 +47,21 @@ Run `./scripts/install-ubuntu-toolchain.sh --help` for options (`--sdk-dir`, `--
 ### Build & Test Commands
 
 ```bash
-# Run unit tests
-./gradlew testDebugUnitTest
-
 # Build debug APK (outputs app/build/outputs/apk/debug/app-debug.apk)
-./gradlew assembleDebug
+./build.sh
 
-# Optional: install directly onto a connected device via ADB
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+# Run unit tests, build debug APK, install via ADB, and launch on device
+./build.sh --test --install --launch
+
+# See all build/install flags (--serial, --release, --clean, --no-daemon)
+./build.sh --help
+```
+
+Or invoke Gradle directly:
+
+```bash
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
 ```
 
 Requires JDK 17 or 21 and Android SDK 35 (`minSdk = 26`, `targetSdk = 35`).
