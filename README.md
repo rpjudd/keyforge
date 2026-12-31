@@ -33,12 +33,28 @@ A fast, **100% offline**, privacy-first Android password generator built with **
 
 ## Building & Testing
 
+### Ubuntu 25.04 / 26.04 LTS Quick Setup
+
+On a stock Ubuntu 25.04 or 26.04 machine, install OpenJDK 21, Android Command-Line Tools, `platform-tools` (`adb`), Android SDK 35, and `build-tools;35.0.0` with:
+
+```bash
+./scripts/install-ubuntu-toolchain.sh
+source ~/.bashrc
+```
+
+Run `./scripts/install-ubuntu-toolchain.sh --help` for options (`--sdk-dir`, `--skip-apt`, `--no-shell-rc`, `--force`).
+
+### Build & Test Commands
+
 ```bash
 # Run unit tests
 ./gradlew testDebugUnitTest
 
-# Build debug APK
+# Build debug APK (outputs app/build/outputs/apk/debug/app-debug.apk)
 ./gradlew assembleDebug
+
+# Optional: install directly onto a connected device via ADB
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Requires JDK 17+ and Android SDK 35 (`minSdk = 26`, `targetSdk = 35`).
+Requires JDK 17 or 21 and Android SDK 35 (`minSdk = 26`, `targetSdk = 35`).
