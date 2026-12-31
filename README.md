@@ -32,37 +32,45 @@ A fast, **100% offline**, privacy-first Android password generator built with **
 | :---: | :---: | :---: |
 | ![Main Generator](docs/screenshots/main_generator.jpg) | ![Rules & Constraints](docs/screenshots/rules_constraints.jpg) | ![Passphrase & Saved Profiles](docs/screenshots/passphrase_profiles.jpg) |
 
-## Building & Testing
+## Building on Stock Ubuntu (24.04 / 25.04 / 26.04)
 
-### Ubuntu 25.04 / 26.04 LTS Quick Setup
-
-On a stock Ubuntu 25.04 or 26.04 machine, install OpenJDK 21, Android Command-Line Tools, `platform-tools` (`adb`), Android SDK 35, and `build-tools;35.0.0` with:
+No Android Studio or GitHub Actions required. Everything builds locally from a fresh Ubuntu install in two commands:
 
 ```bash
-./scripts/install-ubuntu-toolchain.sh
-source ~/.bashrc
+git clone https://github.com/rpjudd/keyforge.git
+cd keyforge
+
+# 1. One-time setup: installs OpenJDK 21, build tools, Android SDK 35,
+#    and Build-Tools 35.0.0
+./scripts/setup-ubuntu.sh
+
+# 2. Build the debug APK (uses bundled ./gradlew)
+./scripts/build.sh
 ```
 
-Run `./scripts/install-ubuntu-toolchain.sh --help` for options (`--sdk-dir`, `--skip-apt`, `--no-shell-rc`, `--force`).
+The compiled APK will be at:
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
 
-### Build & Test Commands
-
+### Installing on Your Android Device
+With USB debugging enabled (or Wireless Debugging via `adb pair` / `adb connect`):
 ```bash
-# Build debug APK (outputs app/build/outputs/apk/debug/app-debug.apk)
-./build.sh
+./scripts/build.sh install
+```
+Or copy `app/build/outputs/apk/debug/app-debug.apk` to your phone and open it directly.
 
-# Run unit tests, build debug APK, install via ADB, and launch on device
-./build.sh --test --install --launch
-
-# See all build/install flags (--serial, --release, --clean, --no-daemon)
-./build.sh --help
+### Other Build Commands
+```bash
+./scripts/build.sh debug     # Build debug APK (default)
+./scripts/build.sh install   # Build debug APK, adb install -r, and launch
+./scripts/build.sh release   # Build unsigned release APK
+./scripts/build.sh clean     # Clean Gradle build caches
 ```
 
-Or invoke Gradle directly:
-
+### Running Tests
 ```bash
 ./gradlew testDebugUnitTest
-./gradlew assembleDebug
 ```
 
 Requires JDK 17 or 21 and Android SDK 35 (`minSdk = 26`, `targetSdk = 35`).
