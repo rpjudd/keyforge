@@ -8,9 +8,10 @@ A fast, **100% offline**, privacy-first Android password generator built with **
   - **Random Password** (6–128 characters) with independent toggles for uppercase, lowercase, numbers, and custom symbols
   - **Passphrase** (3–10 words) from a bundled offline English wordlist with selectable separators (`-`, `_`, `.`, space, none), title-casing, and optional embedded number
   - **Numeric PIN** (4–16 digits) with optional no-consecutive-repeats rule
-- **Built-in Rule Presets:** One-tap chips for *Strong*, *Passphrase*, *PIN*, *Strict Web*, and *Wi-Fi*
+- **Built-in Rule Presets:** One-tap chips for *Strong* (default), *Full ASCII* (all 95 `LC_ALL=C` `[:print:]` characters, with spaces allowed only in the interior), *Passphrase*, *PIN*, *Strict Web*, and *Wi-Fi*
 - **Granular Rules & Constraints:**
   - Minimum quotas per character class (uppercase, lowercase, numbers, symbols) with live conflict validation
+  - Optional interior spaces (never at the beginning or end)
   - Exclude ambiguous lookalike characters (`0, O, I, l, 1`)
   - Disallow consecutive duplicate characters (`aa`, `11`)
   - Require starting with a letter

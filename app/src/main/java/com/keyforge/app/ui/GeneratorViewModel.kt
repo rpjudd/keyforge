@@ -119,6 +119,7 @@ class GeneratorViewModel(application: Application) : AndroidViewModel(applicatio
     fun resetConstraints() {
         updateConfig { current ->
             current.copy(
+                includeSpaces = false,
                 minUppercase = 0,
                 minLowercase = 0,
                 minNumbers = 0,

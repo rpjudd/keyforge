@@ -179,4 +179,77 @@ class PasswordEngineTest {
         assertEquals(Wordlist.words.size, Wordlist.words.distinct().size)
         assertFalse(Wordlist.words.any { it.any { ch -> ch !in 'a'..'z' } })
     }
+
+    @Test
+    fun `full ascii preset covers full POSIX C print set with spaces only in interior`() {
+        val expectedPrint = (0x20..0x7E).map { it.toChar() }.toSet()
+        assertEquals(95, expectedPrint.size)
+
+        val actualSet = buildSet {
+            addAll('A'..'Z')
+            addAll('a'..'z')
+            addAll('0'..'9')
+            addAll(PasswordRuleConfig.ALL_ASCII_SYMBOLS.toList())
+            add(' ')
+        }
+        assertEquals(32, PasswordRuleConfig.ALL_ASCII_SYMBOLS.length)
+        assertEquals(expectedPrint, actualSet)
+
+        // Default Strong preset remains unchanged
+        assertEquals(PasswordRuleConfig.DEFAULT_SYMBOLS, BuiltInPresets.STRONG.config.allowedSymbols)
+        assertFalse(BuiltInPresets.STRONG.config.includeSpaces)
+        assertTrue(BuiltInPresets.STRONG.config.excludeAmbiguous)
+
+        // Full ASCII preset never places spaces at index 0 or last index, and does emit interior spaces
+        val config = BuiltInPresets.FULL_ASCII.config.copy(length = 64)
+        var sawSpace = false
+        var sawNonDefaultSymbol = false
+        var sawAmbiguous = false
+
+        repeat(200) {
+            val result = engine.generate(config, BuiltInPresets.FULL_ASCII.name)
+            assertTrue(result is GenerationResult.Success)
+            val pwd = (result as GenerationResult.Success).password.value
+            assertEquals(64, pwd.length)
+            assertNotEquals("Space must not appear at start: '$pwd'", ' ', pwd.first())
+            assertNotEquals("Space must not appear at end: '$pwd'", ' ', pwd.last())
+            assertTrue("All chars must be in [:print:]: '$pwd'", pwd.all { it in expectedPrint })
+            if (' ' in pwd) sawSpace = true
+            if (pwd.any { it in PasswordRuleConfig.ALL_ASCII_SYMBOLS && it !in PasswordRuleConfig.DEFAULT_SYMBOLS }) {
+                sawNonDefaultSymbol = true
+            }
+            if (pwd.any { it in PasswordRuleConfig.AMBIGUOUS_CHARS }) {
+                sawAmbiguous = true
+            }
+        }
+
+        assertTrue("Expected interior spaces to appear across 200 samples", sawSpace)
+        assertTrue("Expected extended ASCII symbols to appear across 200 samples", sawNonDefaultSymbol)
+        assertTrue("Expected ambiguous chars to be allowed in Full ASCII preset", sawAmbiguous)
+    }
+
+    @Test
+    fun `interior spaces work cleanly with noConsecutiveRepeats and tight constraints`() {
+        val config = PasswordRuleConfig(
+            mode = GenerationMode.RANDOM,
+            length = 10,
+            includeUppercase = false,
+            includeLowercase = false,
+            includeNumbers = false,
+            includeSymbols = true,
+            includeSpaces = true,
+            allowedSymbols = "!",
+            noConsecutiveRepeats = true
+        )
+
+        // Only '!' and ' ' are available; with noConsecutiveRepeats and no edge spaces,
+        // length 10 cannot alternate '!' and ' ' starting and ending with '!' (even length -> impossible).
+        val evenResult = engine.generate(config)
+        assertTrue(evenResult is GenerationResult.Error)
+
+        // Odd length 9 with '!' and ' ' alternating ("! ! ! ! !") IS satisfiable!
+        val oddResult = engine.generate(config.copy(length = 9))
+        assertTrue(oddResult is GenerationResult.Success)
+        assertEquals("! ! ! ! !", (oddResult as GenerationResult.Success).password.value)
+    }
 }

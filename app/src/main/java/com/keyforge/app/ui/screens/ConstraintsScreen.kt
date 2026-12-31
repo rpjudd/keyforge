@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +77,7 @@ fun ConstraintsScreen(
                     TextButton(
                         onClick = {
                             draft = draft.copy(
+                                includeSpaces = false,
                                 minUppercase = 0,
                                 minLowercase = 0,
                                 minNumbers = 0,
@@ -215,6 +217,12 @@ fun ConstraintsScreen(
                         checked = draft.mustStartWithLetter,
                         onCheckedChange = { draft = draft.copy(mustStartWithLetter = it) }
                     )
+                    ToggleRuleRow(
+                        label = "Allow interior spaces",
+                        subtitle = "Spaces allowed anywhere except first or last character",
+                        checked = draft.includeSpaces,
+                        onCheckedChange = { draft = draft.copy(includeSpaces = it) }
+                    )
                 }
             }
 
@@ -227,12 +235,24 @@ fun ConstraintsScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
                         text = "Custom Character Filters",
                         style = MaterialTheme.typography.titleMedium
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = draft.allowedSymbols == PasswordRuleConfig.DEFAULT_SYMBOLS,
+                            onClick = { draft = draft.copy(allowedSymbols = PasswordRuleConfig.DEFAULT_SYMBOLS) },
+                            label = { Text("Default (11)") }
+                        )
+                        FilterChip(
+                            selected = draft.allowedSymbols == PasswordRuleConfig.ALL_ASCII_SYMBOLS,
+                            onClick = { draft = draft.copy(allowedSymbols = PasswordRuleConfig.ALL_ASCII_SYMBOLS) },
+                            label = { Text("All ASCII (32)") }
+                        )
+                    }
                     OutlinedTextField(
                         value = draft.allowedSymbols,
                         onValueChange = { draft = draft.copy(allowedSymbols = it) },

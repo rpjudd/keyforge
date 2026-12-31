@@ -45,6 +45,7 @@ data class PasswordRuleConfig(
     val includeLowercase: Boolean = true,
     val includeNumbers: Boolean = true,
     val includeSymbols: Boolean = true,
+    val includeSpaces: Boolean = false,
     val allowedSymbols: String = DEFAULT_SYMBOLS,
     val minUppercase: Int = 0,
     val minLowercase: Int = 0,
@@ -61,6 +62,7 @@ data class PasswordRuleConfig(
     val includeNumberInPassphrase: Boolean = true
 ) {
     fun activeConstraintTags(): List<String> = buildList {
+        if (includeSpaces) add("Interior spaces")
         if (excludeAmbiguous) add("No ambiguous")
         if (noConsecutiveRepeats) add("No repeats")
         if (mustStartWithLetter) add("Start w/ letter")
@@ -69,22 +71,34 @@ data class PasswordRuleConfig(
         if (includeNumbers && minNumbers > 0) add("Min $minNumbers digits")
         if (includeSymbols && minSymbols > 0) add("Min $minSymbols symbols")
         if (excludedChars.isNotEmpty()) add("Excludes ${excludedChars.length} chars")
-        if (includeSymbols && allowedSymbols != DEFAULT_SYMBOLS) add("Custom symbols")
+        if (includeSymbols && allowedSymbols == ALL_ASCII_SYMBOLS) {
+            add("All 32 symbols")
+        } else if (includeSymbols && allowedSymbols != DEFAULT_SYMBOLS) {
+            add("Custom symbols")
+        }
     }
 
     fun summarySubtitle(): String = when (mode) {
         GenerationMode.RANDOM -> buildList {
             add("$length chars")
-            val sets = buildList {
-                if (includeUppercase) add("A-Z")
-                if (includeLowercase) add("a-z")
-                if (includeNumbers) add("0-9")
-                if (includeSymbols) add("!@#")
+            val isFullPrint = includeUppercase && includeLowercase && includeNumbers &&
+                includeSymbols && includeSpaces && !excludeAmbiguous &&
+                allowedSymbols == ALL_ASCII_SYMBOLS && excludedChars.isEmpty()
+            if (isFullPrint) {
+                add("Full ASCII [:print:]")
+            } else {
+                val sets = buildList {
+                    if (includeUppercase) add("A-Z")
+                    if (includeLowercase) add("a-z")
+                    if (includeNumbers) add("0-9")
+                    if (includeSymbols) add("!@#")
+                }
+                if (sets.size == 4) add("All sets") else add(sets.joinToString("/"))
+                if (includeSpaces) add("Spaces")
+                if (excludeAmbiguous) add("Easy read")
+                if (minNumbers > 0) add("Min $minNumbers digits")
+                if (excludedChars.isNotEmpty()) add("Custom exclusions")
             }
-            if (sets.size == 4) add("All sets") else add(sets.joinToString("/"))
-            if (excludeAmbiguous) add("Easy read")
-            if (minNumbers > 0) add("Min $minNumbers digits")
-            if (excludedChars.isNotEmpty()) add("Custom exclusions")
         }.take(3).joinToString(" • ")
 
         GenerationMode.PASSPHRASE -> buildList {
@@ -101,6 +115,8 @@ data class PasswordRuleConfig(
 
     companion object {
         const val DEFAULT_SYMBOLS = "!@#\$%&*_-+="
+        // All 32 printable ASCII punctuation characters (0x21..0x7E excluding alphanumerics).
+        const val ALL_ASCII_SYMBOLS = "!\"#\$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
         const val AMBIGUOUS_CHARS = "0OIl1"
         const val MIN_RANDOM_LENGTH = 6
         const val MAX_RANDOM_LENGTH = 128

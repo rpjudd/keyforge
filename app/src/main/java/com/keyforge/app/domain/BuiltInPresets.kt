@@ -21,6 +21,30 @@ object BuiltInPresets {
         )
     )
 
+    val FULL_ASCII = RuleProfile(
+        id = "preset_full_ascii",
+        name = "Full ASCII",
+        isBuiltIn = true,
+        config = PasswordRuleConfig(
+            mode = GenerationMode.RANDOM,
+            length = 20,
+            includeUppercase = true,
+            includeLowercase = true,
+            includeNumbers = true,
+            includeSymbols = true,
+            includeSpaces = true,
+            allowedSymbols = PasswordRuleConfig.ALL_ASCII_SYMBOLS,
+            minUppercase = 1,
+            minLowercase = 1,
+            minNumbers = 1,
+            minSymbols = 1,
+            excludeAmbiguous = false,
+            noConsecutiveRepeats = false,
+            mustStartWithLetter = false,
+            excludedChars = ""
+        )
+    )
+
     val PASSPHRASE = RuleProfile(
         id = "preset_passphrase",
         name = "Passphrase",
@@ -87,5 +111,5 @@ object BuiltInPresets {
         )
     )
 
-    val all: List<RuleProfile> = listOf(STRONG, PASSPHRASE, PIN, STRICT_WEB, WIFI)
+    val all: List<RuleProfile> = listOf(STRONG, FULL_ASCII, PASSPHRASE, PIN, STRICT_WEB, WIFI)
 }

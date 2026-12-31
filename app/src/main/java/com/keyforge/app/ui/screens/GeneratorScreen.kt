@@ -348,9 +348,19 @@ private fun RandomRulesSection(
                 onCheckedChange = { checked -> onUpdateConfig { it.copy(includeNumbers = checked) } }
             )
             ToggleRuleRow(
-                label = "Symbols (${config.allowedSymbols.take(8)})",
+                label = if (config.allowedSymbols == PasswordRuleConfig.ALL_ASCII_SYMBOLS) {
+                    "Symbols (All 32 ASCII)"
+                } else {
+                    "Symbols (${config.allowedSymbols.take(8)})"
+                },
                 checked = config.includeSymbols,
                 onCheckedChange = { checked -> onUpdateConfig { it.copy(includeSymbols = checked) } }
+            )
+            ToggleRuleRow(
+                label = "Spaces (interior only)",
+                subtitle = "Allowed anywhere except start or end",
+                checked = config.includeSpaces,
+                onCheckedChange = { checked -> onUpdateConfig { it.copy(includeSpaces = checked) } }
             )
         }
     }

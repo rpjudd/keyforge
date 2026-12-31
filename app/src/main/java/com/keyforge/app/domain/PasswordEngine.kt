@@ -49,7 +49,11 @@ class PasswordEngine(
             config.allowedSymbols.toList().distinct().filter { it !in excluded && !it.isWhitespace() }
         } else emptyList()
 
-        return CharacterPools(upper, lower, numbers, symbols)
+        val space = if (config.includeSpaces && ' ' !in excluded) {
+            listOf(' ')
+        } else emptyList()
+
+        return CharacterPools(upper, lower, numbers, symbols, space)
     }
 
     private fun validateRandom(config: PasswordRuleConfig): String? {
@@ -58,7 +62,7 @@ class PasswordEngine(
         }
         val pools = buildPools(config)
         if (pools.all.isEmpty()) {
-            return "Enable at least one character set with available characters."
+            return "Enable at least one non-space character set with available characters."
         }
         val reqUpper = if (config.includeUppercase) config.minUppercase.coerceAtLeast(0) else 0
         val reqLower = if (config.includeLowercase) config.minLowercase.coerceAtLeast(0) else 0
@@ -79,7 +83,7 @@ class PasswordEngine(
             return "Enable uppercase or lowercase letters to start with a letter."
         }
 
-        if (config.noConsecutiveRepeats && config.length > 1 && pools.all.size < 2) {
+        if (config.noConsecutiveRepeats && config.length > 1 && pools.allWithSpace.size < 2) {
             return "Need at least 2 distinct characters to avoid consecutive repeats."
         }
 
@@ -120,8 +124,14 @@ class PasswordEngine(
                 reqSymbols = reqSymbols,
                 mustStartWithLetter = config.mustStartWithLetter
             )
-            if (!config.noConsecutiveRepeats || !hasConsecutiveRepeats(candidate)) {
-                val entropy = calculateRandomEntropy(config.length, pools.all.size, config.noConsecutiveRepeats)
+            val validEdges = candidate.first() != ' ' && candidate.last() != ' '
+            if (validEdges && (!config.noConsecutiveRepeats || !hasConsecutiveRepeats(candidate))) {
+                val entropy = calculateRandomEntropy(
+                    length = config.length,
+                    nonSpacePoolSize = pools.all.size,
+                    hasInteriorSpace = pools.space.isNotEmpty(),
+                    noConsecutiveRepeats = config.noConsecutiveRepeats
+                )
                 return GenerationResult.Success(
                     GeneratedPassword(
                         value = candidate,
@@ -134,20 +144,26 @@ class PasswordEngine(
             }
         }
 
-        // Constructive fallback when constraints are tight with noConsecutiveRepeats
-        val constructive = buildNonRepeatingCandidate(
+        // Constructive fallback when constraints are tight with noConsecutiveRepeats or edge-space rules
+        val constructive = buildConstrainedCandidate(
             length = config.length,
             pools = pools,
             reqUpper = reqUpper,
             reqLower = reqLower,
             reqNumbers = reqNumbers,
             reqSymbols = reqSymbols,
-            mustStartWithLetter = config.mustStartWithLetter
+            mustStartWithLetter = config.mustStartWithLetter,
+            noConsecutiveRepeats = config.noConsecutiveRepeats
         ) ?: return GenerationResult.Error(
             "Unable to satisfy all constraints together. Try increasing length or allowing more characters."
         )
 
-        val entropy = calculateRandomEntropy(config.length, pools.all.size, config.noConsecutiveRepeats)
+        val entropy = calculateRandomEntropy(
+            length = config.length,
+            nonSpacePoolSize = pools.all.size,
+            hasInteriorSpace = pools.space.isNotEmpty(),
+            noConsecutiveRepeats = config.noConsecutiveRepeats
+        )
         return GenerationResult.Success(
             GeneratedPassword(
                 value = constructive,
@@ -190,7 +206,7 @@ class PasswordEngine(
         repeat(reqNumbers) { chars[idx++] = pools.numbers.pickRandom() }
         repeat(reqSymbols) { chars[idx++] = pools.symbols.pickRandom() }
         while (idx < length) {
-            chars[idx++] = pools.all.pickRandom()
+            chars[idx++] = pools.allWithSpace.pickRandom()
         }
 
         // Fisher-Yates shuffle on [startIndex, length)
@@ -203,14 +219,15 @@ class PasswordEngine(
         return String(chars)
     }
 
-    private fun buildNonRepeatingCandidate(
+    private fun buildConstrainedCandidate(
         length: Int,
         pools: CharacterPools,
         reqUpper: Int,
         reqLower: Int,
         reqNumbers: Int,
         reqSymbols: Int,
-        mustStartWithLetter: Boolean
+        mustStartWithLetter: Boolean,
+        noConsecutiveRepeats: Boolean
     ): String? {
         repeat(32) {
             val result = CharArray(length)
@@ -221,9 +238,10 @@ class PasswordEngine(
             var valid = true
 
             for (pos in 0 until length) {
-                val prev: Char? = if (pos > 0) result[pos - 1] else null
+                val prev: Char? = if (noConsecutiveRepeats && pos > 0) result[pos - 1] else null
                 val remainingSlots = length - pos
                 val requiredLeft = remUpper + remLower + remNumbers + remSymbols
+                val isInterior = pos in 1 until (length - 1)
 
                 val candidatePools = mutableListOf<Pair<CharClass, List<Char>>>()
                 if (pos == 0 && mustStartWithLetter) {
@@ -247,6 +265,9 @@ class PasswordEngine(
                     if (pools.lower.isNotEmpty()) candidatePools += CharClass.LOWER to pools.lower
                     if (pools.numbers.isNotEmpty()) candidatePools += CharClass.NUMBER to pools.numbers
                     if (pools.symbols.isNotEmpty()) candidatePools += CharClass.SYMBOL to pools.symbols
+                    if (isInterior && pools.space.isNotEmpty()) {
+                        candidatePools += CharClass.SPACE to pools.space
+                    }
                 }
 
                 val available = candidatePools.flatMap { (cls, list) ->
@@ -263,6 +284,7 @@ class PasswordEngine(
                     CharClass.LOWER -> if (remLower > 0) remLower--
                     CharClass.NUMBER -> if (remNumbers > 0) remNumbers--
                     CharClass.SYMBOL -> if (remSymbols > 0) remSymbols--
+                    CharClass.SPACE -> Unit
                 }
             }
 
@@ -334,7 +356,12 @@ class PasswordEngine(
             prev = next
         }
 
-        val entropy = calculateRandomEntropy(config.length, digits.size, config.noConsecutiveRepeats)
+        val entropy = calculateRandomEntropy(
+            length = config.length,
+            nonSpacePoolSize = digits.size,
+            hasInteriorSpace = false,
+            noConsecutiveRepeats = config.noConsecutiveRepeats
+        )
         return GenerationResult.Success(
             GeneratedPassword(
                 value = String(chars),
@@ -346,12 +373,35 @@ class PasswordEngine(
         )
     }
 
-    private fun calculateRandomEntropy(length: Int, poolSize: Int, noConsecutiveRepeats: Boolean): Double {
-        if (poolSize <= 1 || length <= 0) return 0.0
-        return if (noConsecutiveRepeats && length > 1) {
-            log2(poolSize.toDouble()) + (length - 1) * log2((poolSize - 1).toDouble())
+    private fun calculateRandomEntropy(
+        length: Int,
+        nonSpacePoolSize: Int,
+        hasInteriorSpace: Boolean,
+        noConsecutiveRepeats: Boolean
+    ): Double {
+        if (length <= 0) return 0.0
+        val interiorPoolSize = if (hasInteriorSpace) nonSpacePoolSize + 1 else nonSpacePoolSize
+        if (interiorPoolSize <= 1) return 0.0
+
+        val interiorPositions = (length - 2).coerceAtLeast(0)
+        return if (!hasInteriorSpace) {
+            if (noConsecutiveRepeats && length > 1) {
+                log2(nonSpacePoolSize.toDouble()) + (length - 1) * log2((nonSpacePoolSize - 1).toDouble())
+            } else {
+                length * log2(nonSpacePoolSize.toDouble())
+            }
         } else {
-            length * log2(poolSize.toDouble())
+            if (noConsecutiveRepeats && length > 1) {
+                val firstBits = log2(nonSpacePoolSize.toDouble())
+                val interiorBits = interiorPositions * log2((interiorPoolSize - 1).toDouble())
+                val lastChoices = (nonSpacePoolSize - 1).coerceAtLeast(1)
+                val lastBits = log2(lastChoices.toDouble())
+                firstBits + interiorBits + lastBits
+            } else {
+                val edgePositions = length.coerceAtMost(2)
+                edgePositions * log2(nonSpacePoolSize.toDouble()) +
+                    interiorPositions * log2(interiorPoolSize.toDouble())
+            }
         }
     }
 
@@ -366,15 +416,17 @@ class PasswordEngine(
 
     private fun log2(value: Double): Double = ln(value) / ln(2.0)
 
-    private enum class CharClass { UPPER, LOWER, NUMBER, SYMBOL }
+    private enum class CharClass { UPPER, LOWER, NUMBER, SYMBOL, SPACE }
 
     private data class CharacterPools(
         val upper: List<Char>,
         val lower: List<Char>,
         val numbers: List<Char>,
-        val symbols: List<Char>
+        val symbols: List<Char>,
+        val space: List<Char>
     ) {
         val letters: List<Char> = upper + lower
         val all: List<Char> = (upper + lower + numbers + symbols).distinct()
+        val allWithSpace: List<Char> = (all + space).distinct()
     }
 }
